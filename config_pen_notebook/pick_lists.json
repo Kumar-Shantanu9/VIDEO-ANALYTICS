@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "model": "Task",
+      "steps": [
+        { "type": "pick",     "zone": "OBJ1",  "expect": "taken",  "extra_ok": true },
+        { "type": "pick",     "zone": "OBJ2",  "expect": "taken",  "extra_ok": true },
+        { "type": "assemble", "zone": "WRITE", "label": "Write" },
+        { "type": "pick",     "zone": "OBJ2",  "expect": "placed", "extra_ok": true },
+        { "type": "pick",     "zone": "OBJ1",  "expect": "placed", "extra_ok": true }
+      ]
+    }
+  ]
+}

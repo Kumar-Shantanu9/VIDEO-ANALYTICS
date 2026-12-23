@@ -1,0 +1,5 @@
+opencv-python>=4.8
+mediapipe>=0.10.9
+numpy
+paho-mqtt>=1.6   # optional, only if MQTT is enabled
+pytest           # only for running the tests

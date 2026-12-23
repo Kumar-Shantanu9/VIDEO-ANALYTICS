@@ -1,0 +1,86 @@
+{
+  "image_size": [
+    1280,
+    720
+  ],
+  "zones": [
+    {
+      "id": "PEN",
+      "label": "Pen",
+      "type": "box",
+      "polygon": [
+        [
+          80,
+          80
+        ],
+        [
+          340,
+          80
+        ],
+        [
+          340,
+          280
+        ],
+        [
+          80,
+          280
+        ]
+      ],
+      "presence": {
+        "min_changed": 0.06,
+        "pixel_diff": 30
+      }
+    },
+    {
+      "id": "PAPER",
+      "label": "Paper",
+      "type": "box",
+      "polygon": [
+        [
+          940,
+          80
+        ],
+        [
+          1200,
+          80
+        ],
+        [
+          1200,
+          280
+        ],
+        [
+          940,
+          280
+        ]
+      ],
+      "presence": {
+        "min_changed": 0.06,
+        "pixel_diff": 30
+      }
+    },
+    {
+      "id": "WORK",
+      "label": "Work area",
+      "type": "area",
+      "dwell_ms": 2000,
+      "polygon": [
+        [
+          390,
+          380
+        ],
+        [
+          890,
+          380
+        ],
+        [
+          890,
+          660
+        ],
+        [
+          390,
+          660
+        ]
+      ]
+    }
+  ]
+}

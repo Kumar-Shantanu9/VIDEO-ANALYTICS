@@ -1,0 +1,42 @@
+{
+  "models": [
+    {
+      "model": "Pen and paper task",
+      "steps": [
+        {
+          "type": "pick",
+          "zone": "PEN",
+          "count": 1,
+          "label": "Take pen",
+          "expect": "taken"
+        },
+        {
+          "type": "pick",
+          "zone": "PAPER",
+          "count": 1,
+          "label": "Take paper",
+          "expect": "taken"
+        },
+        {
+          "type": "assemble",
+          "zone": "WORK",
+          "label": "Put paper together"
+        },
+        {
+          "type": "pick",
+          "zone": "PAPER",
+          "count": 1,
+          "label": "Remove paper (put back)",
+          "expect": "placed"
+        },
+        {
+          "type": "pick",
+          "zone": "PEN",
+          "count": 1,
+          "label": "Remove pen (put back)",
+          "expect": "placed"
+        }
+      ]
+    }
+  ]
+}

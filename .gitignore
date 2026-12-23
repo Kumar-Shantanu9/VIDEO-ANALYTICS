@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# hand model: downloaded with python download_model.py
+models/*.task
+
+# made while running: logs and camera pictures of the place (can show people)
+logs/
+config*/setup_*.jpg
+config*/empty_pictures/
+recordings/
+markers/
+
+# videos (factory videos can show workers)
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# old explanation, out of date
+How_StepWatch_Works.pdf

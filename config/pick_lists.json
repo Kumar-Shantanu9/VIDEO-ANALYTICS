@@ -1,0 +1,64 @@
+{
+  "models": [
+    {
+      "model": "Product A",
+      "steps": [
+        {
+          "type": "pick",
+          "zone": "BOX_1",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_3",
+          "count": 2
+        },
+        {
+          "type": "assemble",
+          "zone": "ASSEMBLY"
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_3",
+          "count": 2
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_5",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "model": "Product B",
+      "steps": [
+        {
+          "type": "pick",
+          "zone": "BOX_1",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_2",
+          "count": 1,
+          "group": "g1"
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_4",
+          "count": 1,
+          "group": "g1"
+        },
+        {
+          "type": "assemble",
+          "zone": "ASSEMBLY"
+        },
+        {
+          "type": "pick",
+          "zone": "BOX_5",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
