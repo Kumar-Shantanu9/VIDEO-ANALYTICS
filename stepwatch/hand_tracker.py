@@ -111,6 +111,20 @@ class MouseHand:
         pass
 
 
+def one_hand(hands: List[List[Point]], points: List[Point], last: Point = None, near_px: float = 250) -> int:
+    """One-hand mode: which hand to follow. The hand near where the followed hand was last seen,
+    else the biggest one (the hand nearest to the camera, usually the worker's)."""
+    if last is not None:
+        d, i = min((math.dist(p, last), i) for i, p in enumerate(points))
+        if d <= near_px:
+            return i
+
+    def size(h):
+        xs, ys = [q[0] for q in h], [q[1] for q in h]
+        return (max(xs) - min(xs)) * (max(ys) - min(ys))
+    return max(range(len(hands)), key=lambda i: size(hands[i]))
+
+
 class HandIdAssigner:
     """A hand that is lost for up to `keep_frames` frames gets its old id back when it returns near the
     same place. Without this, one missed detection would split one reach into two picks."""

@@ -146,3 +146,25 @@ def test_station_end_to_end_with_config_files():
     assert res is not None, "cycle should auto-end when all steps are done"
     assert res.result == "NG"
     assert [e["code"] for e in res.errors] == ["WRONG_BOX"]
+
+
+def test_hold_one_second_in_a_box_is_a_pick_at_once():
+    from stepwatch.zones import Zone, ZoneSet
+    from stepwatch.pick_detector import PickDetector
+    zones = ZoneSet([Zone("B1", "Bin 1", "box", [(0, 0), (100, 0), (100, 100), (0, 100)])])
+    det = PickDetector(200, 4, 10, hold_ms=1000)
+    out, t = [], 0
+
+    def go(p, secs):
+        nonlocal t
+        for _ in range(round(secs * 10)):
+            out.extend((e.type, e.zone, t) for e in det.update({"H0": p} if p else {}, zones, t))
+            t += 100
+    go((50, 50), 0.6)            # not long enough
+    go((300, 300), 1)
+    assert out == []
+    go((50, 50), 1.5)            # 1 s inside: PICK at 1 s, while the hand is still there, and only once
+    assert out == [("PICK", "B1", t - 1500 + 1000)]
+    go((300, 300), 1)            # leaving gives no second pick
+    go((50, 50), 1.2)            # a new visit: a new pick
+    assert len(out) == 2

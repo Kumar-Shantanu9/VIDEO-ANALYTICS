@@ -186,6 +186,40 @@ python run.py --video test1.mp4       # replay the same video through the logic
 
 Use the recordings to tune settings and to count accuracy (the PoC's 300-500 cycles).
 
+## 7b. Live labels: mark bins and objects while the video runs
+
+```
+python live_label.py                          # laptop camera
+python live_label.py --source 1               # USB camera
+python live_label.py --source rtsp://...      # IP camera
+python live_label.py --source line1.mp4       # recorded video
+```
+
+- **Drag a box** = new bin. **Click on an object** = new object (Shift + click: also inside a bin).
+- A name box opens: type the name, then ENTER (ESC = cancel).
+- **Click a label** to select it, then drag it to move it, or drag a corner of a bin to fit it.
+  **N** rename, **D** delete, **C** counts to 0, **SPACE** pause, **Q** quit.
+- Every pick, taken and put back is counted on screen at once, printed in the terminal and saved
+  in `logs/live_<date>.csv`. No pick list is needed.
+- Labels are saved in `config_live/zones.json` (or the folder given with `--config`).
+
+**Bins in a fixed order: all on the screen, with the three buttons at the bottom:**
+
+1. **LABEL BINS**: click on the parts in each bin: the app finds the pile and puts a box around it
+   (if it can not find the parts, the box is placed at the click). Type the name. Drag a corner to fit a box.
+2. **SET ORDER**: click the bins in the order the worker must pick. The same bin again = one more.
+   BACKSPACE removes the last one.
+3. **START CHECK**: the worker works. A hand that stays **1 second** in a bin = picked (a ring around
+   the hand fills up during that second). A wrong bin, count or order gives a red warning and stops;
+   the worker puts the part back and presses SPACE: the check goes on at the same step.
+
+**Two hands:** both hands are followed. Two hands in the same bin at the same time = one pick.
+Two hands in two bins at the same time are checked in step order, so the right order is no mistake.
+The **HANDS** button (or key H) switches to **HANDS: 1**: only the worker's hand (the biggest, nearest
+to the camera) is followed, and other people's hands do not count.
+
+Labels and order are kept for next time (`zones.json` and `pick_lists.json` in the folder).
+
 ## 8. Unit tests
 
 ```
@@ -209,6 +243,7 @@ runs of both example tasks: correct, object not taken, object not put back.
 | `stepwatch/app.py` | Live window, step list, warnings |
 | `stepwatch/outputs.py` | CSV logs, MQTT, beep |
 | `zone_tool.py` | Mark boxes on the camera picture |
+| `live_label.py` | Mark and rename bins and objects on the live picture, count picks at once |
 
 ## Limits (PoC)
 

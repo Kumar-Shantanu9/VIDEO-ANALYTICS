@@ -12,6 +12,7 @@ Keys in the window:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import time
@@ -20,7 +21,7 @@ from typing import Dict, List, Optional
 import cv2
 import numpy as np
 
-from .hand_tracker import HAND_CONNECTIONS, HandIdAssigner, MediaPipeHands, MouseHand, tracking_point
+from .hand_tracker import HAND_CONNECTIONS, HandIdAssigner, MediaPipeHands, MouseHand, one_hand, tracking_point
 from .outputs import CsvLog, Mqtt, beep
 from .pick_detector import Event, PickDetector
 from .presence import PresenceChecker
@@ -56,12 +57,15 @@ class Station:
             raise ValueError(f"Pick lists use zones that are not in zones.json: {sorted(missing)}")
         self.model_idx = 0
         self.detector = PickDetector(settings.get("min_dwell_ms", 200), settings.get("exit_frames", 4),
-                                     settings.get("zone_padding_px", 10))
+                                     settings.get("zone_padding_px", 10), settings.get("pick_hold_ms"))
         self.ids = HandIdAssigner()
         self.log = logger
         self.mqtt = mqtt
         self.banner: Optional[tuple] = None      # (text, colour, until_ms)
         self.locked = False                      # stopped at a mistake ("stop_on_error"): nothing counts until SPACE
+        self.held = False                        # "resume_after_error": stopped, and SPACE goes on at the same step
+        self.waiting: list = []                  # (event, check by ms): events waiting for the other hand's pick
+        self._one_last = None                    # "one_hand": where the hand that is followed was last seen
         self.print_xy = settings.get("print_coordinates", False)       # hand coordinates, events and results in the terminal
         self._hand_was_seen = False
         self.flash: Dict[str, float] = {}        # zone id -> red until ms
@@ -120,7 +124,8 @@ class Station:
         self.work_ms = 0.0
         self._all_back_at = None
         self.banner = None
-        self.locked = False
+        self.locked = self.held = False
+        self.waiting.clear()
 
     def end_cycle(self, t_ms: float, close: bool = True):
         if not self.verifier.active:
@@ -194,7 +199,11 @@ class Station:
         secs = seconds if seconds is not None else self.s.get("warning_seconds", 3)
         self.banner = (text, colour, t_ms + secs * 1000)
 
-    def _handle_alerts(self, alerts, t_ms):
+    def _resume_mode(self) -> bool:
+        return bool(self.s.get("stop_on_error") and self.s.get("resume_after_error") and not self.by_object)
+
+    def _handle_alerts(self, alerts, t_ms, before=None):
+        """before: the step list as it was before this event (resume mode), to go back to after a mistake."""
         for a in alerts:
             self.say(t_ms, ("WARNING " if a.is_error else "") + a.message)
             if self.log:
@@ -210,7 +219,18 @@ class Station:
                 self.show(a.message, AMBER, t_ms, 2)
         first = next((a for a in alerts if a.is_error), None)
         if first and self.verifier.active and self.s.get("stop_on_error", False):
-            self.stop(first, t_ms)
+            if before is not None:
+                self.hold(first, before, t_ms)
+            else:
+                self.stop(first, t_ms)
+
+    def hold(self, alert, before, t_ms: float):
+        """A mistake: the wrong pick does not count, and the task waits at the same step. After SPACE it goes on
+        from there (picks already done stay done). The mistake is kept, so the result is CORRECTED, not ALL CORRECT."""
+        self.verifier = before
+        self.verifier.alerts.append(alert)
+        self.locked = self.held = True
+        self.show(f"{self.result_text('NG')}: {alert.message}.   Put it back, then press SPACE", RED, t_ms, 10 ** 7)
 
     def stop(self, alert, t_ms: float):
         """A mistake ends the task at once as NOT CORRECT. Nothing counts until SPACE is pressed."""
@@ -222,6 +242,13 @@ class Station:
         """After a stop: ready for the next task. With objects, it starts when the first object is taken."""
         self.locked = False
         self.banner = None
+        if self.held:                   # go on at the step where the mistake happened
+            self.held = False
+            for a in self.verifier.alerts:
+                if a.is_error:
+                    a.fixed = True
+            self.detector.reset()
+            return
         self._make_verifier()           # a clean step list: the stopped task is already saved in the log
         if not self.by_object:
             self.start_cycle(t_ms)
@@ -337,6 +364,8 @@ class Station:
     def next_text(self) -> str:
         v = self.verifier
         if self.locked:
+            if self.held:
+                return f"STOPPED.  Put it back and press SPACE.   Then: {v.expected_text()}"
             return "STOPPED.  Put everything back, then press SPACE" if self.by_object else "STOPPED.  Press SPACE to start again"
         if self.by_object and (not v.active or (v.w == 0 and not any(v.counts))):
             gone = [self.zones.by_id[z].label for z, there in self.obj_state.items() if not there]
@@ -356,8 +385,12 @@ class Station:
             beep(600, 300)
 
         hands = tracker.detect(frame, t_ms)
-        self.last_hands = hands
         pts = [tracking_point(h, self.s.get("track_point", "palm")) for h in hands]
+        if self.s.get("one_hand") and len(hands) > 1:
+            i = one_hand(hands, pts, self._one_last)
+            hands, pts = [hands[i]], [pts[i]]
+        self._one_last = pts[0] if pts else self._one_last
+        self.last_hands = hands
         self.last_points = self.ids.assign(pts)
         if self.print_xy:
             self._print_hands(hands, pts, t_ms, frame.shape)
@@ -383,11 +416,8 @@ class Station:
                     self.start_cycle(ev.t_enter_ms, reset_detector=False)
                 else:
                     continue
-            if ev.type == "PICK":
-                self._handle_alerts(self.verifier.on_pick(ev.zone, ev.t_ms), t_ms)
-                self._queue_object_check(ev)
-            else:
-                self._handle_alerts(self.verifier.on_assemble(ev.zone, ev.t_ms), t_ms)
+            self.waiting.append((ev, t_ms + self.s.get("two_hand_wait_ms", 1500)))
+        self._check_waiting(t_ms)
 
         if self.pending:
             self._run_object_checks(t_ms)
@@ -398,6 +428,36 @@ class Station:
             elif t_ms >= self._auto_end_at:
                 self.end_cycle(t_ms)
         return events
+
+    def _check_waiting(self, t_ms: float):
+        """Events are checked in step order when two hands work at the same time: a pick from a later bin waits
+        while the other hand is still in the bin of the step that is due (up to two_hand_wait_ms)."""
+        while self.waiting:
+            if self.locked or not self.verifier.active:
+                self.waiting.clear()
+                return
+            due = set(self.verifier.expected_zones())
+            nxt = next((w for w in self.waiting if w[0].zone in due), None)
+            if nxt is None:
+                nxt = next((w for w in self.waiting if t_ms >= w[1] or not self._other_hand_coming(w[0], due)),
+                           None)
+            if nxt is None:
+                return
+            self.waiting.remove(nxt)
+            self._apply(nxt[0], t_ms)
+
+    def _other_hand_coming(self, ev, due) -> bool:
+        """Another hand is in a bin that is due now, and its pick there is still to come."""
+        d = self.detector
+        return any(h != ev.hand and st.zone in due and not (d.hold_ms and st.picked) for h, st in d.hands.items())
+
+    def _apply(self, ev, t_ms: float):
+        before = copy.deepcopy(self.verifier) if self._resume_mode() else None
+        if ev.type == "PICK":
+            self._handle_alerts(self.verifier.on_pick(ev.zone, ev.t_ms), t_ms, before)
+            self._queue_object_check(ev)
+        else:
+            self._handle_alerts(self.verifier.on_assemble(ev.zone, ev.t_ms), t_ms, before)
 
     # ----------------------------------------------------------------- draw
     def draw(self, frame, t_ms: float, show_zones=True, fps=0.0):

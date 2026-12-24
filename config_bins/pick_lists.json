@@ -1,0 +1,59 @@
+{
+  "models": [
+    {
+      "model": "Task 1",
+      "steps": [
+        {
+          "type": "pick",
+          "zone": "bin1",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin2",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin3",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin4",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin5",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin1",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin2",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin3",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin4",
+          "count": 1
+        },
+        {
+          "type": "pick",
+          "zone": "bin5",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

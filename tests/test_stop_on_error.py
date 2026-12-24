@@ -67,3 +67,16 @@ def test_space_after_a_stop_starts_a_new_task():
     t = play(st, reach("BOX_1", "BOX_3", "BOX_3") + [("ASSEMBLY", 2.5), (None, .6)] + reach("BOX_3", "BOX_3", "BOX_5"), t)
     play(st, [(None, 2)], t)
     assert st.last_result.result == "OK" and not st.locked
+
+
+def test_resume_after_error_goes_on_at_the_same_step():
+    st = station(True)
+    st.s["resume_after_error"] = True
+    t = play(st, reach("BOX_1", "BOX_3", "BOX_5"))              # Box 3 is needed twice: Box 5 is a mistake
+    assert st.locked and st.held and st.verifier.active
+    assert [a.code for a in st.verifier.alerts if a.is_error] == ["OUT_OF_ORDER"]
+    st.unlock(t)
+    assert not st.locked and st.verifier.counts[:2] == [1, 1]   # Box 1 and the first Box 3 still count
+    t = play(st, reach("BOX_3") + [("ASSEMBLY", 2.5), (None, .6)] + reach("BOX_3", "BOX_3", "BOX_5"), t)
+    play(st, [(None, 2)], t)
+    assert st.last_result.result == "NG_FIXED"

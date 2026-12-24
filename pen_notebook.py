@@ -7,6 +7,9 @@ The objects are set in ITEMS below (2, 3 or more). The steps are in config_pen_n
 
 Keys:  SPACE start   R click again   Q quit
 """
+if __name__ == "__main__":       # started with another Python: use the project's own (.venv)
+    import use_venv
+    use_venv.ensure(__file__)
 import os
 
 import cv2

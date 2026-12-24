@@ -9,6 +9,8 @@ For each hand:
 
 exit_frames stops one missed detection from splitting one reach into two picks.
 A hand that disappears (not detected) counts as "outside".
+Two hands in the same box at the same time are one pick: a hand's PICK is dropped when another hand
+already gave a PICK in that box and was still in the box while this hand was there.
 """
 from __future__ import annotations
 
@@ -36,17 +38,37 @@ class _HandState:
     confirmed: bool = False
     outside: int = 0
     area_fired: bool = False
+    picked: bool = False       # hold mode: this visit already gave its PICK
 
 
 class PickDetector:
-    def __init__(self, min_dwell_ms: float = 200, exit_frames: int = 4, padding_px: float = 10):
+    def __init__(self, min_dwell_ms: float = 200, exit_frames: int = 4, padding_px: float = 10,
+                 hold_ms: float = None):
+        """hold_ms: when set, a PICK happens as soon as a hand has stayed this long in a box (once per visit),
+        not when the hand leaves. A shorter visit is no pick."""
         self.min_dwell_ms = min_dwell_ms
+        self.hold_ms = hold_ms
         self.exit_frames = max(1, int(exit_frames))
         self.padding_px = padding_px
         self.hands: Dict[str, _HandState] = {}
+        # box -> [hand, still inside, time it left] of the last PICK there (two hands at once = one pick)
+        self._last_pick: Dict[str, list] = {}
 
     def reset(self):
         self.hands.clear()
+        self._last_pick.clear()
+
+    def _pick(self, events, zone, hid, st, t_ms):
+        last = self._last_pick.get(zone)
+        if last and last[0] != hid and (last[1] or st.enter_ms <= last[2]):
+            return                              # the other hand is (was) in this box too: same pick
+        self._last_pick[zone] = [hid, True, t_ms]
+        events.append(Event("PICK", zone, hid, st.enter_ms, t_ms))
+
+    def _left(self, zone, hid, t_ms):
+        last = self._last_pick.get(zone)
+        if last and last[0] == hid and last[1]:
+            last[1], last[2] = False, t_ms
 
     def update(self, points: Dict[str, Optional[Point]], zones: ZoneSet, t_ms: float) -> List[Event]:
         events: List[Event] = []
@@ -69,19 +91,25 @@ class PickDetector:
                         and t_ms - st.enter_ms >= cur.dwell_ms):
                     st.area_fired = True
                     events.append(Event("ASSEMBLE", st.zone, hid, st.enter_ms, t_ms))
+                if (self.hold_ms and cur and cur.type == "box" and not st.picked
+                        and t_ms - st.enter_ms >= self.hold_ms):
+                    st.picked = True
+                    self._pick(events, st.zone, hid, st, t_ms)
                 continue
 
             cur = zones.by_id.get(st.zone)
             if (cur and z and cur.type == "area" and z.type == "box"
                     and cur.contains(points[hid], self.padding_px)):
+                self._left(st.zone, hid, t_ms)
                 self._enter(st, zid, t_ms)      # box inside an area: the reach starts at once
                 continue
 
             st.outside += 1
             if st.outside >= self.exit_frames:
-                if st.confirmed and cur and cur.type == "box":
-                    events.append(Event("PICK", st.zone, hid, st.enter_ms, t_ms))
-                st.zone, st.confirmed, st.outside, st.area_fired = None, False, 0, False
+                if st.confirmed and cur and cur.type == "box" and not self.hold_ms:
+                    self._pick(events, st.zone, hid, st, t_ms)
+                self._left(st.zone, hid, t_ms)
+                st.zone, st.confirmed, st.outside, st.area_fired, st.picked = None, False, 0, False, False
                 if zid:
                     self._enter(st, zid, t_ms)
 
@@ -92,7 +120,7 @@ class PickDetector:
 
     @staticmethod
     def _enter(st: _HandState, zid: str, t_ms: float):
-        st.zone, st.enter_ms, st.confirmed, st.outside, st.area_fired = zid, t_ms, False, 0, False
+        st.zone, st.enter_ms, st.confirmed, st.outside, st.area_fired, st.picked = zid, t_ms, False, 0, False, False
 
     def hand_zones(self) -> Dict[str, Tuple[Optional[str], bool]]:
         """For the screen: which zone each hand is in, and whether it is confirmed."""

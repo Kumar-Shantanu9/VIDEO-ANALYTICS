@@ -12,6 +12,9 @@ In the window:
     E        take the EMPTY pictures for the object check (clear those areas first!)
 If a printed sticker lies inside a rectangle, the zone is linked to it and will follow the box when it moves.
 """
+if __name__ == "__main__":       # started with another Python: use the project's own (.venv)
+    import use_venv
+    use_venv.ensure(__file__)
 import argparse
 import json
 import os
